@@ -1,4 +1,4 @@
-// Chat du jeu (touche T) : général, de la zone où l'on se trouve, ou du musée.
+// Chat du jeu (touche T) : général, de proximité (50 zones autour), de la zone où l'on se trouve, ou du musée.
 import { fail } from '../core/context.mjs';
 import { ts, tsSec } from '../core/values.mjs';
 import { playCheck, setMark } from '../game/anticheat.mjs';
@@ -6,6 +6,7 @@ import { needMe, needMember, lockMe, chatColor } from '../game/players.mjs';
 import { publish } from '../realtime.mjs';
 import { rollGames } from '../game/jeux.mjs';
 import { randomInt } from 'node:crypto';
+import { CHAT_PROX } from '../game/constants.mjs';
 
 export async function chatSend(ctx) {
 	const me = await lockMe(ctx, await needMember(ctx, 'écrire dans le chat.'));
@@ -14,9 +15,10 @@ export async function chatSend(ctx) {
 	const text = rollGames(ctx.text('text', 200).replace(/\s+/gu, ' ').trim());
 	if (text === '' || /^\/me$/.test(text)) fail('Message vide.');
 	if (/^\/mort\b/i.test(text)) fail('Commande inconnue.');   // réservé aux annonces de mort (chatDeath)
-	const ch = { z: 'z', m: 'm' }[ctx.str('ch', 1)] ?? 'g';   // m : salon du musée (Monde d'origine), à part
+	// m : salon du musée (Monde d'origine), à part ; p : proximité (zone de l'auteur gardée, voir chatHistory et le relais)
+	const ch = { z: 'z', m: 'm', p: 'p' }[ctx.str('ch', 1)] ?? 'g';
 	let zone = null;
-	if (ch === 'z') {
+	if (ch === 'z' || ch === 'p') {
 		if (me.px === null) fail('Vous n\'êtes dans aucune zone.');
 		zone = [Math.floor(me.px / 32), Math.floor(me.py / 32)];
 	}
@@ -37,7 +39,11 @@ export async function chatHistory(ctx) {
 		WHERE c.hidden = 0 AND ${where} ORDER BY c.id DESC LIMIT 40`, args))
 		.reverse().map(r => ({ id: r.id, pid: r.player_id, author: r.pseudo, admin: !!r.is_admin, color: chatColor(r), date: ts(r.created_at), text: r.text }));
 	const zone = me.px === null ? null : [Math.floor(me.px / 32), Math.floor(me.py / 32)];
-	return { g: await rows("c.channel = 'g'", []), m: await rows("c.channel = 'm'", []), zone, z: zone ? await rows("c.channel = 'z' AND c.zx = ? AND c.zy = ?", zone) : [] };
+	return {
+		g: await rows("c.channel = 'g'", []), m: await rows("c.channel = 'm'", []), zone,
+		z: zone ? await rows("c.channel = 'z' AND c.zx = ? AND c.zy = ?", zone) : [],
+		p: zone ? await rows("c.channel = 'p' AND c.zx BETWEEN ? AND ? AND c.zy BETWEEN ? AND ?", [zone[0] - CHAT_PROX, zone[0] + CHAT_PROX, zone[1] - CHAT_PROX, zone[1] + CHAT_PROX]) : [],
+	};
 }
 
 // mort du joueur (noyade, lave) : annoncée à tous dans le chat général (ou du musée). Le texte « /mort lava 123 » désigne

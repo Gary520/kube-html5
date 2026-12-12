@@ -1,10 +1,12 @@
-// Chat du jeu (touche T) : un canal général et celui de la zone 32 x 32 où l'on se trouve.
+// Chat du jeu (touche T) : un canal général, un de proximité (les joueurs à 50 zones au plus) et celui de la zone 32 x 32 où l'on se trouve.
 // Les messages passent par l'API (anti-spam, modération, historique) puis arrivent à tous par le relais temps réel.
 import { net, api } from './net.js';
 import { SMILEY_BAR, smileySrc, GAMES, formatPost } from './save.js';
 import { esc } from './text.js';
 import { ChatCommands } from './chatcmd.js';
 import { DEATHS } from './morts.js';
+
+const PROX = 50;   // chat de proximité : 50 zones autour de soi (CHAT_PROX du serveur)
 
 const SHOW_MS = 12000;   // chat fermé : durée d'affichage d'un nouveau message
 const SOUND_KEY = 'kube.chatSound', NOTIF_KEY = 'kube.chatNotif';
@@ -37,15 +39,15 @@ export class Chat {
 		this.museum = !!opts.museum;
 		const help = game.touchMode ? 'Touchez le décor pour fermer' : 'Entrée : envoyer · Échap : fermer';
 		this.tab = opts.museum ? 'm' : 'g';
-		this.msgs = { g: [], z: [], m: [] };
-		this.unread = { g: 0, z: 0, m: 0 };
+		this.msgs = { g: [], p: [], z: [], m: [] };
+		this.unread = { g: 0, p: 0, z: 0, m: 0 };
 		this.zone = null;
 		this.isOpen = false;
 		const el = this.el = document.createElement('div');
 		el.className = 'chat';
 		el.innerHTML = `<div class="chat-log"></div>
 			<div class="chat-bar">
-				<div class="chat-tabs"><a href="#" data-ch="g">Général</a><a href="#" data-ch="z" title="Les joueurs de votre zone, et ceux tout près de vous">Zone</a><span class="chat-help">${help}</span><a href="#" class="chat-tog chat-sound"></a><a href="#" class="chat-tog chat-notif"></a></div>
+				<div class="chat-tabs"><a href="#" data-ch="g">Général</a><a href="#" data-ch="p" title="Les joueurs à ${PROX} zones de vous au plus (pour les expéditions)">Proximité</a><a href="#" data-ch="z" title="Les joueurs de votre zone, et ceux tout près de vous">Zone</a><span class="chat-help">${help}</span><a href="#" class="chat-tog chat-sound"></a><a href="#" class="chat-tog chat-notif"></a></div>
 				<div class="chat-picker">
 					<div class="chat-picker-row">${SMILEY_BAR.map(([c, im]) => `<img src="${smileySrc(im)}" title="${esc(c)}" data-c="${esc(c)}" alt="">`).join('')}</div>
 					<div class="chat-picker-row">${GAMES.map(([c, im, nm]) => `<img src="img/forum/${im}.png" title="${esc(nm)} : ${esc(c)}" data-c="${esc(c)}" alt="">`).join('')}
@@ -58,6 +60,7 @@ export class Chat {
 			const a = el.querySelector('[data-ch="g"]');
 			a.dataset.ch = 'm';
 			el.querySelector('[data-ch="z"]').style.display = 'none';
+			el.querySelector('[data-ch="p"]').style.display = 'none';
 		}
 		this.input = el.querySelector('input');
 		this.hist = [];      // derniers messages et commandes envoyés (↑ ↓ dans un champ vide)
@@ -155,7 +158,10 @@ export class Chat {
 				this.merge('g', r.g);
 				this.zone ||= r.zone;
 				if (this.elsewhere(r.zone)) this.loadSoon();   // le serveur nous croit encore dans la zone d'avant : on redemande
-				else this.merge('z', r.z.map(m => ({ ...m, zone: r.zone })));
+				else {
+					this.merge('z', r.z.map(m => ({ ...m, zone: r.zone })));
+					if (r.p) this.merge('p', r.p);   // proximité : les 50 zones autour de la nouvelle zone
+				}
 			}
 		} catch (e) { }
 		this.render();
@@ -271,7 +277,7 @@ export class Chat {
 			this.render();
 			return;
 		}
-		if (this.tab === 'z' && !this.zone) return;
+		if ((this.tab === 'z' || this.tab === 'p') && !this.zone) return;
 		this.input.value = '';
 		try {
 			const r = await api('chat_send', { ch: this.tab, text: this.cmd && text.startsWith('//') ? text.slice(1) : text, play: net.play });
@@ -303,7 +309,7 @@ export class Chat {
 			return `<div class="chat-line death ${d[1]}" data-m="${m.id}">${d[1] === 'lava' ? '🔥' : '💧'} ${esc(list[+d[2] % list.length]).replaceAll('{p}', who)}</div>`;
 		}
 		// zone voisine (le relais ne l'envoie que si l'auteur est tout près) ou zone que l'on vient de quitter : on indique laquelle
-		const zoneTag = this.elsewhere(m.zone) ? `<span class="chat-ch">[${m.zone[0]}][${m.zone[1]}]</span> ` : !this.isOpen && m.ch === 'z' ? '<span class="chat-ch">[Zone]</span> ' : '';
+		const zoneTag = this.elsewhere(m.zone) ? `<span class="chat-ch">[${m.zone[0]}][${m.zone[1]}]</span> ` : !this.isOpen && m.ch === 'z' ? '<span class="chat-ch">[Zone]</span> ' : !this.isOpen && m.ch === 'p' ? '<span class="chat-ch">[Proximité]</span> ' : '';
 		const text = t => { const h = formatPost(t, true, false); return this.shown.has(m.id) ? h.replaceAll('class="spoil"', 'class="spoil on"') : h; };
 		// jeu de rôle : « /me danse » -> « * Pseudo danse »
 		const me = /^\/me\s+(.+)$/.exec(m.text);
@@ -320,7 +326,8 @@ export class Chat {
 		this.fit();
 		const tabs = this.el.querySelectorAll('[data-ch]');
 		tabs[0].textContent = this.museum ? 'Musée' : 'Général';
-		tabs[1].textContent = this.zone ? `Zone [${this.zone[0]}][${this.zone[1]}]` : 'Zone';
+		tabs[1].textContent = 'Proximité';
+		if (!this.museum) tabs[2].textContent = this.zone ? `Zone [${this.zone[0]}][${this.zone[1]}]` : 'Zone';
 		tabs.forEach(a => {
 			a.classList.toggle('on', a.dataset.ch === this.tab);
 			const n = this.unread[a.dataset.ch];
@@ -328,10 +335,10 @@ export class Chat {
 		});
 		if (this.isOpen) {
 			this.log.innerHTML = this.msgs[this.tab].slice(-50).map(m => this.line(m)).join('') ||
-				`<div class="chat-line system">${this.tab === 'g' ? 'Aucun message. Dites bonjour à tout le monde !' : this.tab === 'm' ? 'Aucun message. Dites bonjour aux visiteurs du musée !' : 'Aucun message dans cette zone.'}</div>`;
+				`<div class="chat-line system">${this.tab === 'g' ? 'Aucun message. Dites bonjour à tout le monde !' : this.tab === 'm' ? 'Aucun message. Dites bonjour aux visiteurs du musée !' : this.tab === 'p' ? `Aucun message à moins de ${PROX} zones.` : 'Aucun message dans cette zone.'}</div>`;
 		} else {
 			const now = performance.now();
-			const recent = !this.notif ? [] : [...this.msgs.g, ...this.msgs.z, ...this.msgs.m].filter(m => now - m.at < SHOW_MS).sort((a, b) => a.at - b.at).slice(-6);
+			const recent = !this.notif ? [] : [...this.msgs.g, ...this.msgs.p, ...this.msgs.z, ...this.msgs.m].filter(m => now - m.at < SHOW_MS).sort((a, b) => a.at - b.at).slice(-6);
 			this.log.innerHTML = recent.map(m => this.line(m).replace('class="chat-line', `style="opacity:${Math.min(1, (SHOW_MS - (now - m.at)) / 2000).toFixed(2)}" class="chat-line`)).join('');
 		}
 		for (const [id, r] of seen) {   // première ligne encore là : remise à la même hauteur

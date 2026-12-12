@@ -42,6 +42,7 @@ if (other ? onJoueur : !onJoueur && requireRegistered()) {
 		['Distance', Math.floor(st.distance) + ' kubes'], ['Record d’éloignement', Math.floor((st.farthest || 0) / 32) + ' zones'],
 		['Kubes découverts', s.found.filter(k => !NOT_COLLECTABLE.includes(k)).length + ' / ' + COLLECTION], ['Zones découvertes', s.discovered.length],
 		['Kubes pris', st.taken], ['Kubes posés', st.placed], ['Coffres ouverts', st.chests], ['Morts par noyade', st.drowned || 0],
+		['Eau Vitale bue', st.waters || 0],
 		['Jours de location', st.rentDays], ['Téléportations', st.teleports], ['Mégakubes', st.megakubes], ['Photos', st.photos],
 	].map(([a, b]) => `<tr><td>${a}</td><td><b>${b}</b></td></tr>`).join('');
 	if (P) ptsLine(P.player.points || 0, P.player.color, P.player.colorName, P.player.admin);

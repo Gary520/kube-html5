@@ -1,6 +1,7 @@
 // Règles fixes du jeu tenues par le serveur (mêmes valeurs que le jeu : src/js/save.js, src/js/look.js, src/js/game.js).
 
 // ------------------------------------------------------------------ kubes
+export const CHAT_PROX = 50;     // chat de proximité : les joueurs à 50 zones au plus de l'auteur (en x comme en y)
 export const B_FIXED = 1;       // kube béton
 export const B_WATER = 2;
 export const B_LAVA = 54;       // Lave : la prendre sans Protection Kraft, c'est mourir (le jeu n'envoie jamais cette prise)

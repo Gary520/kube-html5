@@ -24,7 +24,7 @@ export async function playerPage(ctx) {
 		playTime: int(st.playTime ?? 0), distance: float(st.distance ?? 0), farthest: float(st.farthest ?? 0),
 		taken: admin ? int(st.taken ?? 0) : p.kubes_taken, placed: admin ? int(st.placed ?? 0) : p.kubes_placed,
 		chests: admin ? int(st.chests ?? 0) : p.chests_total, megakubes: admin ? int(st.megakubes ?? 0) : p.mk_total,
-		teleports: int(st.teleports ?? 0), rentDays: int(st.rentDays ?? 0), drowned: int(st.drowned ?? 0),
+		teleports: int(st.teleports ?? 0), rentDays: int(st.rentDays ?? 0), drowned: int(st.drowned ?? 0), waters: int(st.waters ?? 0),
 		photos: nPhotos,
 	};
 	return {

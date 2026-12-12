@@ -440,10 +440,11 @@ ul.mxlogged li.prevuser img.avatar { border-radius : 4px; }
 .game .chat.open .chat-log { overflow-y: auto; pointer-events: auto; background: rgba(10, 18, 36, .55); padding-top: 4px; width: 100%; }
 .game .chat.open .chat-bar { display: block; }
 .game .chat-tabs { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; }
-.game .chat-tabs a { color: #cfe0ff; text-decoration: none; padding: 1px 7px; border-radius: 3px; background: rgba(255, 255, 255, .08); }
+.game .chat-tabs a { flex: none; white-space: nowrap; color: #cfe0ff; text-decoration: none; padding: 1px 7px; border-radius: 3px; background: rgba(255, 255, 255, .08); }
 .game .chat-tabs a.on { background: #2a78d6; color: #fff; }
 .game .chat-unread { background: #d03b2f; color: #fff; border-radius: 6px; padding: 0 4px; font-size: 9px; }
-.game .chat-help { margin-left: auto; color: #8ea3c4; font-size: 9px; }
+/* trois onglets (Général, Proximité, Zone [x][y]) : dans la vue étroite, l'aide se raccourcit au lieu de faire passer un onglet sur deux lignes */
+.game .chat-help { margin-left: auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #8ea3c4; font-size: 9px; }
 .game .chat-input { display: flex; gap: 4px; align-items: center; }
 .game .chat-smile { flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 20px; border-radius: 3px; background: rgba(255, 255, 255, .12); }
 .game .chat-smile:hover { background: rgba(255, 255, 255, .25); }
@@ -652,7 +653,7 @@ body.touchplay > .game { position: fixed; inset: 0; width: auto; height: auto; m
 .touchplay .game .chat.open .chat-bar { order: -1; padding-top: calc(6px + var(--st)); }
 .touchplay .game .chat.open .chat-log { max-height: 32vh; touch-action: pan-y; background: rgba(10, 18, 36, .88); }
 .touchplay .game .chat-bar input { font-size: 16px; padding: 7px 9px; border-radius: 4px; }
-.touchplay .game .chat-tabs a { padding: 7px 12px; }
+.touchplay .game .chat-tabs a { padding: 7px 10px; }
 
 .touchplay .game .kwinOverlay { padding: calc(8px + var(--st)) calc(12px + var(--sr)) calc(8px + var(--sb)) calc(12px + var(--sl)); }
 

@@ -40,7 +40,7 @@ const MOD_LIST = {
 	comments: `SELECT c.id, c.text, c.created_at, c.hidden, p.pseudo, p.id AS pid, ph.title AS ctx, ph.id AS cid
 		FROM photo_comments c JOIN players p ON p.id = c.player_id JOIN photos ph ON ph.id = c.photo_id WHERE c.hidden = ? ORDER BY c.id DESC`,
 	chat: `SELECT c.id, c.text, c.created_at, c.hidden, p.pseudo, p.id AS pid,
-		CASE c.channel WHEN 'g' THEN 'Chat général' WHEN 'm' THEN 'Chat du musée' ELSE CONCAT('Chat de la zone [', c.zx, '][', c.zy, ']') END AS ctx, NULL::int AS cid
+		CASE c.channel WHEN 'g' THEN 'Chat général' WHEN 'm' THEN 'Chat du musée' WHEN 'p' THEN CONCAT('Chat de proximité [', c.zx, '][', c.zy, ']') ELSE CONCAT('Chat de la zone [', c.zx, '][', c.zy, ']') END AS ctx, NULL::int AS cid
 		FROM chat_messages c JOIN players p ON p.id = c.player_id WHERE c.hidden = ? ORDER BY c.id DESC`,
 };
 export async function modList(ctx) {
