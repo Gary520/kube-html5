@@ -1070,7 +1070,7 @@ export class Renderer {
 		// rattache l'index aux VAO existants
 		for (const c of this.chunks.values())
 			for (const part of [c.opaque, c.special]) {
-				if (!part) continue;
+				if (!part || part.ibuf) continue;
 				gl.bindVertexArray(part.vao);
 				gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuf);
 			}
@@ -1093,6 +1093,7 @@ export class Renderer {
 			if (!part) continue;
 			gl.deleteVertexArray(part.vao);
 			gl.deleteBuffer(part.buf);
+			if (part.ibuf) gl.deleteBuffer(part.ibuf);
 		}
 		c.opaque = c.alpha = c.special = c.ghost = null;
 	}
@@ -1380,6 +1381,7 @@ export class Renderer {
 		c.opaque = this._upload(opaque);
 		c.alpha = this._upload(alpha);
 		c.special = this._upload(special);
+		if (c.special) this._specialSetup(c.special, special);
 		c.ghost = ghost ? this._upload(ghost) : null;
 		c.mirage = mirage;
 		c.dirty = false;
@@ -1470,6 +1472,51 @@ export class Renderer {
 		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuf);
 		gl.bindVertexArray(null);
 		return { vao, buf: vb, count: quads * 6 };
+	}
+
+	// kubes spéciaux (verre teinté) : comme Flash, toutes leurs faces sont dessinées en transparence, les unes à travers les
+	// autres (on voit l'intérieur d'un tunnel de verre, le fond derrière la façade). Il faut les peindre du plus loin au plus
+	// proche : chaque tronçon garde le centre de ses faces et son propre tampon d'indices, retrié quand la caméra bouge
+	_specialSetup(part, buf) {
+		const gl = this.gl, n = buf.n / 48, A = buf.a;
+		const ctr = new Float32Array(n * 3);
+		for (let q = 0; q < n; q++)
+			for (let k = 0; k < 3; k++) {
+				let v = 0;
+				for (let j = 0; j < 4; j++) v += A[q * 48 + j * 12 + k];
+				ctr[q * 3 + k] = v / 4;
+			}
+		part.ctr = ctr;
+		part.order = new Uint32Array(n);
+		part.idx = new Uint32Array(n * 6);
+		part.key = new Float32Array(n);
+		part.sortedAt = null;
+		part.ibuf = gl.createBuffer();
+		gl.bindVertexArray(part.vao);
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, part.ibuf);
+		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, part.idx.byteLength, gl.DYNAMIC_DRAW);
+		gl.bindVertexArray(null);
+	}
+
+	// trie les faces d'un tronçon du plus loin au plus proche (lx, ly, lz : la caméra dans le repère du tronçon)
+	_specialSort(part, lx, ly, lz) {
+		const p = part.sortedAt;
+		if (p && Math.abs(p[0] - lx) + Math.abs(p[1] - ly) + Math.abs(p[2] - lz) < 0.05) return;
+		part.sortedAt = [lx, ly, lz];
+		const { ctr, order, idx, key } = part, n = order.length;
+		for (let q = 0; q < n; q++) {
+			const dx = ctr[q * 3] - lx, dy = ctr[q * 3 + 1] - ly, dz = ctr[q * 3 + 2] - lz;
+			key[q] = dx * dx + dy * dy + dz * dz;
+			order[q] = q;
+		}
+		order.sort((a, b) => key[b] - key[a]);
+		for (let i = 0; i < n; i++) {
+			const v = order[i] * 4, o = i * 6;
+			idx[o] = v; idx[o + 1] = v + 1; idx[o + 2] = v + 2; idx[o + 3] = v; idx[o + 4] = v + 2; idx[o + 5] = v + 3;
+		}
+		const gl = this.gl;
+		gl.bindVertexArray(part.vao);
+		gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, idx);
 	}
 
 	// distance de vue (option admin) : le brouillard recule avec elle ; 96 = rendu d'origine
@@ -1736,29 +1783,23 @@ export class Renderer {
 			gl.depthMask(true);
 		}
 
-		// kubes spéciaux : profondeur d'abord, puis couleur sur la surface la plus proche
+		// kubes spéciaux (verre teinté) : comme Flash, toutes les faces se voient les unes à travers les autres (l'intérieur d'un
+		// tunnel de verre, le fond derrière la façade), peintes du plus loin au plus proche (tronçons, puis faces de chaque tronçon)
 		gl.uniform1i(u.uMode, 1);
-		gl.colorMask(false, false, false, false);
-		for (const { c } of list) {
-			if (!c.special) continue;
-			gl.uniform3f(u.uOrigin, c.cx * CH - eye[0], c.cy * CH - eye[1], -eye[2]);
-			gl.bindVertexArray(c.special.vao);
-			gl.drawElements(gl.TRIANGLES, c.special.count, gl.UNSIGNED_INT, 0);
-		}
-		gl.colorMask(true, true, true, true);
-		gl.depthFunc(gl.EQUAL);
 		gl.depthMask(false);
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-		for (const { c } of list) {
+		for (let i = list.length - 1; i >= 0; i--) {
+			const { c } = list[i];
 			if (!c.special) continue;
-			gl.uniform3f(u.uOrigin, c.cx * CH - eye[0], c.cy * CH - eye[1], -eye[2]);
+			const ox = c.cx * CH - eye[0], oy = c.cy * CH - eye[1], oz = -eye[2];
+			gl.uniform3f(u.uOrigin, ox, oy, oz);
+			this._specialSort(c.special, -ox, -oy, -oz);
 			gl.bindVertexArray(c.special.vao);
 			gl.drawElements(gl.TRIANGLES, c.special.count, gl.UNSIGNED_INT, 0);
 			tris += c.special.count / 3;
 		}
 		gl.depthMask(true);
-		gl.depthFunc(gl.LEQUAL);
 		gl.uniform1i(u.uMode, 0);
 
 		// rayons X : le sol caché, en transparence (du plus loin au plus proche), derrière ce qui est vraiment là ; l'alpha de
