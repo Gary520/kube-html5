@@ -311,6 +311,7 @@ export class ZoneStore {
 			if (r.energy !== undefined && this.onEnergy) this.onEnergy(r.energy);
 			if (r.players && this.onPlayers) this.onPlayers(r.players);
 			if (r.nf && this.onNotif) this.onNotif(r.nf);
+			if (r.gps && this.onGps) this.onGps(r.gps);
 			// cases changées ici et pas encore confirmées : la réponse à l'envoi décidera
 			const mine = new Set(this.pendingEdits().map(e => e[0] + ',' + e[1] + ',' + e[2]));
 			for (const [id, bx, by, addr, block, reveal] of r.edits) {
@@ -338,6 +339,7 @@ export class ZoneStore {
 			if (r.energy !== undefined && this.onEnergy) this.onEnergy(r.energy);
 			if (r.players && this.onPlayers) this.onPlayers(r.players);
 			if (r.nf && this.onNotif) this.onNotif(r.nf);
+			if (r.gps && this.onGps) this.onGps(r.gps);
 			const mine = new Set(this.pendingEdits().map(e => e[0] + ',' + e[1] + ',' + e[2]));
 			for (const [id, bx, by, addr, block, reveal] of r.edits) {
 				const x = bx * XYSIZE + (addr & 255), y = by * XYSIZE + ((addr >> 8) & 255), z = addr >> 16;

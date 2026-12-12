@@ -192,9 +192,11 @@ export function resetAll() {
 // repères de la Boussole niveau 2 : une couleur chacun (p.c), la même sur la Carte et sur la mini-carte du jeu
 export const PIN_COLORS = [['#e0281f', 'rouge'], ['#2fc94a', 'vert'], ['#a64bf4', 'violet'], ['#1e7bff', 'bleu'], ['#ff8a1e', 'orange'],
 	['#ff4fd8', 'rose'], ['#19d3e6', 'turquoise'], ['#2a2a2a', 'noir']];   // autant que PINS_COLORS (server/game/players.mjs)
-// Boussole : niveau 2 = positions passées sur la Carte (avant minuit, avant le DTC, dernière mort) ; repères : niveau 3 = 1, niveau 4 = 3
+// Boussole : niveau 2 = positions passées sur la Carte (avant minuit, avant le DTC, dernière mort) ; niveau 3 = 3 repères ;
+// niveau 4 = balise GPS (amis réciproques sur la Carte et la mini-carte, server/game/players.mjs gpsList)
 export const compassLvl = items => items.compass === true ? 1 : +items.compass || 0;
-export const pinsAllowed = items => [0, 0, 0, 1, 3][Math.min(4, compassLvl(items))] || 0;
+export const pinsAllowed = items => [0, 0, 0, 3, 3][Math.min(4, compassLvl(items))] || 0;
+export const gpsOk = items => compassLvl(items) >= 4;
 export const pinColor = p => PIN_COLORS[p.c] || PIN_COLORS[0];
 // première couleur libre pour un nouveau repère
 export const pinFreeColor = l => PIN_COLORS.findIndex((_, i) => !l.some(p => p.c === i));
@@ -207,13 +209,14 @@ export const SHOP = [
 		desc: 'Bloqué dans un endroit ? Grâce à un petit coup de D.T.C, vous pourrez choisir une nouvelle Zone de départ <i>(3 fois par jour gratuitement, puis encore 2 fois pour 5 et 10 jetons)</i>.' },
 	{ id: 'compass', name: 'Boussole Club\'Mer', img: 'img/dir.png', price: 50, use: 'Permanent',
 		desc: 'Perdu dans l\'immensité du Monde de Kube ? Cette Boussole vous permettra à tout moment de voir l\'indication du Sud sur votre mini-carte !' },
-	// niveau 2 : positions passées sur la Carte ; niveaux 3 et 4 : repères (1 puis 3), montrés par des flèches de couleur sur la mini-carte
+	// niveau 2 : positions passées sur la Carte ; niveau 3 : 3 repères, montrés par des flèches de couleur sur la mini-carte ;
+	// niveau 4 : balise GPS (amis)
 	{ id: 'compass', level: 2, name: 'Boussole Club\'Mer', img: 'img/dir.png', price: 150, use: 'Permanent', isNew: true,
 		desc: 'Nouveau ! Votre Carte se souvient pour vous. Retrouvez l\'endroit où vous étiez avant minuit, avant votre dernier Dématérialisateur, et celui de votre dernière noyade.' },
 	{ id: 'compass', level: 3, name: 'Boussole Club\'Mer', img: 'img/dir.png', price: 300, use: 'Permanent', isNew: true,
-		desc: 'Posez un repère sur votre Carte, de la couleur de votre choix. Dans le jeu, une flèche de sa couleur vous montre où il se trouve, au bord de votre mini-carte.' },
+		desc: 'Posez jusqu\'à trois repères sur votre Carte, de la couleur de votre choix. Dans le jeu, une flèche de leur couleur vous montre où ils se trouvent, au bord de votre mini-carte.' },
 	{ id: 'compass', level: 4, name: 'Boussole Club\'Mer', img: 'img/dir.png', price: 500, use: 'Permanent', isNew: true,
-		desc: 'La boussole des grands explorateurs. Trois repères sur votre Carte, trois flèches de couleur sur la mini-carte, et plus jamais perdu dans le Monde de Kube.' },
+		desc: 'Nouveau ! Balise GPS : retrouvez vos amis et compagnons d\'expédition sur la Carte et la mini-carte (ajoutez-vous l\'un l\'autre sur la page Carte).' },
 	{ id: 'bag', level: 1, name: 'Sac à dos Bekatlon', img: 'img/bag.png', price: 100, use: 'Permanent',
 		desc: 'Augmenter la taille de votre Sac-à-dos Bekatlon vous permettra de transporter jusqu\'à 20 exemplaires de chaque kube.' },
 	{ id: 'bag', level: 2, name: 'Sac à dos Bekatlon', img: 'img/bag.png', price: 500, use: 'Permanent',

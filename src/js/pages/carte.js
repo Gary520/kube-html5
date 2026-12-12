@@ -6,7 +6,7 @@ import { buildBlockTable, blockMapColors, B } from '../blocks.js';
 import { KIND_LABELS } from '../worldgen.js';
 import { ZoneStore, mapTop } from '../zones.js';
 const PIN_K = 0.6;   // taille des repères de la carte (1 : la première version, jugée trop grosse)
-if (loadWallet().id) prefetch('map_zones');
+if (loadWallet().id) { prefetch('map_zones'); prefetch('gps'); }
 // compte à jour (site.js) ; les requêtes de la page sont déjà parties
 await siteReady;
 // carte en ligne : vue du dessus calculée par le serveur (action « maptop » : 65 536 kubes puis 65 536 hauteurs par grande zone,
@@ -77,7 +77,7 @@ if (requireRegistered()) {
 		if (night) MARKS.push({ ...night, k: 'night', icon: '🌙', color: '#3c4a7a', label: 'Avant minuit', what: 'Dernière position avant minuit' });
 		if (dtc) MARKS.push({ ...dtc, k: 'dtc', icon: '🌀', color: '#8e44c9', label: 'Avant le DTC', what: 'Dernière position avant le Dématérialisateur' });
 		const when = t => new Date(t).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-		// Repères de la Boussole (niveau 3 : 1, niveau 4 : 3), posés en cliquant sur la carte (bouton « Poser un repère »),
+		// Repères de la Boussole (niveau 3 et plus : 3), posés en cliquant sur la carte (bouton « Poser un repère »),
 		// couleur changée avec ✎, retirés avec la croix. Gardés par le serveur (action pins) ; dans le jeu, des flèches de leur couleur
 		// les montrent sur la mini-carte.
 		const PIN_MAX = pinsAllowed(s.items);
@@ -93,11 +93,20 @@ if (requireRegistered()) {
 				...pins.map((p, i) => ({ label: `Repère ${pinColor(p)[1]}`, color: pinColor(p)[0], title: `Zone [${Math.floor(p.x / ZONE)}][${Math.floor(p.y / ZONE)}] — posé le ${when(p.t)}`,
 					x: p.x, y: p.y, zone: [Math.floor(p.x / ZONE), Math.floor(p.y / ZONE)], cls: 'pin', pin: true, rm: i })),
 				pins.length >= PIN_MAX ? { label: '📍 Poser un repère', cls: 'pinadd', off: true,
-					title: (PIN_MAX === 1 ? 'Un seul repère avec votre Boussole' : `${PIN_MAX} repères au plus avec votre Boussole`) + (PIN_MAX < 3 ? ' (la niveau 4 en permet 3)' : '') + ', retirez-en un avec sa croix' }
+					title: `${PIN_MAX} repères au plus avec votre Boussole, retirez-en un avec sa croix` }
 					: { label: pinMode ? 'Cliquez sur la carte… (Échap : annuler)' : '📍 Poser un repère', cls: 'pinadd' + (pinMode ? ' on' : ''), add: true,
 						title: 'Puis cliquez sur la carte, à l’endroit du repère' },
 			];
 		};
+		// Balise GPS (Boussole niveau 4) : amis ajoutés par leur pseudo (encadré sous la carte) ; ceux qui nous ont ajoutés aussi
+		// (réciproques) sont sur la carte, à leur dernière position connue. Tout le monde tient sa liste : c'est son accord pour être vu.
+		let gps = net.logged ? await api('gps').catch(() => null) : null;   // { list, max, on } ; null : hors ligne
+		// seulement les amis en train de jouer (le serveur ne donne jamais d'ancienne position) ; liste redemandée toutes les 15 s
+		const gpsMarks = () => gps && gps.on ? gps.list.filter(f => f.x !== undefined).map(f => ({ x: f.x + 0.5, y: f.y + 0.5, k: 'gps', icon: '👤', color: '#1f9d55',
+			label: f.pseudo, what: `${f.pseudo}, en jeu`, t: Date.now() })) : [];
+		const allMarks = () => [...MARKS, ...pinMarks(), ...gpsMarks()];
+		const gpsPlaces = () => gpsMarks().map(m => ({ label: `👤 ${m.label}`, title: `${m.what} — Zone [${Math.floor(m.x / ZONE)}][${Math.floor(m.y / ZONE)}]`,
+			x: m.x, y: m.y, zone: [Math.floor(m.x / ZONE), Math.floor(m.y / ZONE)], cls: 'gps', pin: true }));
 		const setPinMode = on => { pinMode = on; pinEdit = -1; canvas.classList.toggle('pinmode', on); renderBar(); };
 		addEventListener('keydown', e => { if (e.key === 'Escape' && (pinMode || pinEdit >= 0)) setPinMode(false); });
 		async function savePins(l) {
@@ -268,7 +277,7 @@ if (requireRegistered()) {
 			}
 			if (far) farMarks(W, H, zs, ox, oy);
 			// repères (épingles) : visibles à toutes les échelles, la pointe exactement sur l'endroit ; PIN_K : leur taille
-			for (const m of [...MARKS, ...pinMarks()]) {
+			for (const m of allMarks()) {
 				const px = (m.x - cx) * scale + canvas.width / 2, py = (m.y - cy) * scale + canvas.height / 2;
 				if (px < -30 || py < -50 || px > canvas.width + 30 || py > canvas.height + 10) continue;
 				ctx.save(); ctx.translate(Math.round(px), Math.round(py)); ctx.scale(PIN_K, PIN_K);   // plus petits : la pointe reste sur l'endroit
@@ -464,7 +473,7 @@ if (requireRegistered()) {
 				if (rent) txt += ` — ${rent.name || 'Sans nom'} (louée par ${rent.owner || w.pseudo})`;
 				else if (big) txt += ' — ' + (bio ? KIND_LABELS[bio - 1] : 'Océan');   // pas encore chargée (ou libérée) : rien   // le biome seulement si la zone n'est pas louée
 			} else txt += ' — zone inconnue';
-			const near = [...MARKS, ...pinMarks()].find(m => { const dx = (m.x - cx) * scale + canvas.width / 2 - (e.clientX - r.left), dy = (m.y - cy) * scale + canvas.height / 2 - 27 * PIN_K - (e.clientY - r.top); return dx * dx + dy * dy < 11 * 11; });
+			const near = allMarks().find(m => { const dx = (m.x - cx) * scale + canvas.width / 2 - (e.clientX - r.left), dy = (m.y - cy) * scale + canvas.height / 2 - 27 * PIN_K - (e.clientY - r.top); return dx * dx + dy * dy < 11 * 11; });
 			if (near) txt = `${near.icon} ${near.what} — ${when(near.t)} — Zone [${Math.floor(near.x / ZONE)}][${Math.floor(near.y / ZONE)}]`;
 			info.textContent = txt;
 			info.classList.toggle('rented', !!rent);
@@ -539,7 +548,7 @@ if (requireRegistered()) {
 		const bar = document.getElementById('mapzones');
 		function renderBar() {
 			const at = pinAt < 0 ? fixed.length : pinAt;
-			places.splice(0, places.length, ...fixed.slice(0, at), ...pinPlaces(), ...fixed.slice(at));
+			places.splice(0, places.length, ...fixed.slice(0, at), ...pinPlaces(), ...gpsPlaces(), ...fixed.slice(at));
 			bar.innerHTML = places.map((p, i) => `<button type="button" class="${p.cls}" data-i="${i}" title="${esc(p.title || p.label)}"${p.off ? ' disabled' : ''}>${p.color ? `<i class="pindot" style="background:${p.color}"></i>` : ''}${esc(p.label)}</button>`
 				+ (p.rm !== undefined ? `<button type="button" class="pinmv${pinEdit === p.rm ? ' on' : ''}" data-mv="${p.rm}" title="Changer la couleur de ce repère">✎</button>`
 					+ `<button type="button" class="pinrm" data-rm="${p.rm}" title="Retirer ce repère">×</button>`
@@ -547,6 +556,28 @@ if (requireRegistered()) {
 		}
 		renderBar();
 		bar.hidden = false;
+		// encadré de la balise GPS : ajouter un ami par son pseudo, le retirer ; réciproque ou pas encore
+		const gbox = document.getElementById('gpsbox');
+		function renderGps(err = '') {
+			if (!gps) return;
+			const help = gps.on ? 'Vos amis qui vous ont ajouté aussi apparaissent sur la carte (👤) et, dans le jeu, par des flèches vertes sur votre mini-carte, seulement pendant qu\u2019ils jouent.'
+				: 'Avec la Boussole Club\u2019Mer niveau 4 (boutique), vous verrez où sont vos amis. Ajoutez-les dès maintenant : ceux qui l\u2019ont et vous ont ajouté vous verront.';
+			gbox.innerHTML = `<b>📡 Balise GPS</b> <span class="gpshelp">${help}</span>
+				<form class="gpsadd"><input type="text" maxlength="40" placeholder="Pseudo de votre ami" required> <button type="submit"${gps.list.length >= gps.max ? ' disabled' : ''}>Ajouter</button></form>
+				${err ? `<p class="gpserr">${esc(err)}</p>` : ''}
+				<ul>${gps.list.map(f => `<li><span class="gpsname">${esc(f.pseudo)}</span> <span class="${f.mutual ? 'ok' : 'wait'}">${!f.mutual ? '⏳ ne vous a pas encore ajouté'
+					: f.x !== undefined ? '✓ en jeu maintenant' : gps.on ? '✓ réciproque, pas en jeu' : '✓ réciproque'}</span> <button type="button" data-gpsrm="${f.id}" title="Retirer de vos amis">×</button></li>`).join('')
+					|| '<li class="none">Aucun ami pour l\u2019instant.</li>'}</ul>`;
+			gbox.hidden = false;
+		}
+		async function gpsDo(data) {
+			try { gps = await api('gps', data); renderGps(); } catch (e) { renderGps(e.message); }
+			renderBar(); schedule();
+		}
+		gbox.addEventListener('submit', e => { e.preventDefault(); const v = gbox.querySelector('input').value.trim(); if (v) gpsDo({ add: v }); });
+		gbox.addEventListener('click', e => { const b = e.target.closest('[data-gpsrm]'); if (b) gpsDo({ rm: +b.dataset.gpsrm }); });
+		renderGps();
+		if (gps && gps.on) setInterval(() => { if (!document.hidden && !gbox.contains(document.activeElement)) gpsDo({}); }, 15000);
 		bar.onclick = e => {
 			const b = e.target.closest('button');
 			if (!b) return;

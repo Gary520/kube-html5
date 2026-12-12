@@ -3,11 +3,12 @@ import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import { fail, Binary } from '../core/context.mjs';
 import { int, vals, bool, sameName, jenc } from '../core/values.mjs';
-import { needMe, itemsOut, pinsOf, pinsColors, pinsAllowed, compassLvl } from '../game/players.mjs';
+import { needMe, itemsOut, pinsOf, pinsColors, pinsAllowed, compassLvl, GPS_MAX, gpsOk, gpsOf, gpsList } from '../game/players.mjs';
 import { mapZones, acExempt, marksOf } from '../game/anticheat.mjs';
 import { canRent, rentNear, rentalsAll } from '../game/zones.mjs';
 import { worldChunk, worldTile, worldTop, specialOk, generated } from '../game/world.mjs';
 import { visCenter, visRange, claimOf } from '../game/vision.mjs';
+import { rentOffers } from '../game/settings.mjs';
 import { tileDist } from '../../src/js/vision.js';
 
 const gzip = promisify(zlib.gzip);
@@ -127,13 +128,37 @@ export async function pinsAction(ctx) {
 	const max = pinsAllowed(itemsOut(me));
 	if (!max) fail('Il faut la Boussole Club’Mer niveau 3 pour poser des repères.');
 	const l = Array.isArray(ctx.in.pins) ? ctx.in.pins : [];
-	if (l.length > max) fail(max === 1 ? 'Un seul repère avec votre Boussole, la niveau 4 en permet 3.' : `${max} repères au plus avec votre Boussole.`);
+	if (l.length > max) fail(`${max} repères au plus avec votre Boussole.`);
 	const LIM = 1 << 24, now = Date.now();
 	const pins = pinsColors(l.map(q => ({ x: Number(q?.x), y: Number(q?.y), t: int(q?.t) || now, c: q?.c === undefined ? -1 : int(q.c) }))
 		.filter(q => Number.isFinite(q.x) && Number.isFinite(q.y) && Math.abs(q.x) < LIM && Math.abs(q.y) < LIM)
 		.map(q => ({ x: Math.round(q.x * 10) / 10, y: Math.round(q.y * 10) / 10, t: Math.min(q.t, now), c: q.c })));
 	await ctx.db.q('UPDATE players SET pins = ? WHERE id = ?', [pins.length ? jenc(pins) : null, me.id]);
 	return { ok: true, pins };
+}
+// Balise GPS : { add: pseudo } ajoute un ami, { rm: id } le retire ; sans rien, la liste. Réponse : { list, max, on } (on : Boussole
+// niveau 4, les positions des amis réciproques sont dans la liste). Tout le monde peut tenir sa liste (pour être vu de ses amis).
+export async function gpsAction(ctx) {
+	const me = await needMe(ctx);
+	let ids = gpsOf(me), changed = false;
+	if (typeof ctx.in.add === 'string') {
+		const pseudo = ctx.in.add.trim();
+		if (!pseudo) fail('Indiquez le pseudo de votre ami.');
+		const f = await ctx.db.one('SELECT id FROM players WHERE LOWER(pseudo) = LOWER(?) AND banned = 0 AND is_guest = 0', [pseudo.slice(0, 40)]);
+		if (!f) fail(`Aucun joueur nommé « ${pseudo.slice(0, 40)} ».`);
+		if (int(f.id) === int(me.id)) fail('Vous ne pouvez pas vous ajouter vous-même.');
+		if (!ids.includes(int(f.id))) {
+			if (ids.length >= GPS_MAX) fail(`${GPS_MAX} amis au plus : retirez-en un d'abord.`);
+			ids.push(int(f.id)); changed = true;
+		}
+	}
+	if (ctx.in.rm !== undefined) { const n = ids.length; ids = ids.filter(i => i !== int(ctx.in.rm)); changed ||= ids.length !== n; }
+	if (changed) {
+		me.gps = ids.length ? jenc(ids) : null;
+		await ctx.db.q('UPDATE players SET gps = ? WHERE id = ?', [me.gps, me.id]);
+	}
+	const on = gpsOk(itemsOut(me));
+	return { list: await gpsList(ctx, me, on), max: GPS_MAX, on };
 }
 // page « louer » : la zone remplit-elle les conditions de l'offre spéciale ? Seulement pour une zone qu'il peut louer et près de lui
 // (sinon on pourrait sonder la carte, ou trouver les zones louées, même secrètes, par la réponse)
@@ -143,5 +168,7 @@ export async function zoneInfo(ctx) {
 	// sa zone, ou une zone qu'il gère : il la prolonge de partout, avec la même offre où qu'il soit
 	const r = (await rentalsAll(ctx)).find(r => r.zx === zx && r.zy === zy);
 	const own = !!r && (r.ownerId === me.id || r.rights.some(g => g && bool(g.manage) && sameName(g.name ?? '', me.pseudo)));
-	return { special: (own || rentNear(me, zx, zy)) && await canRent(ctx, me.id, zx, zy) && await specialOk(ctx, zx, zy) };
+	// prices : loyers réglés dans l'admin, affichés par la page
+	const prices = Object.fromEntries(Object.entries(await rentOffers(ctx)).map(([k, o]) => [k, o.price]));
+	return { special: (own || rentNear(me, zx, zy)) && await canRent(ctx, me.id, zx, zy) && await specialOk(ctx, zx, zy), prices };
 }

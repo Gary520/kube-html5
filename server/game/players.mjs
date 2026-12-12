@@ -121,11 +121,41 @@ export function guestCookieClear(ctx) { if (ctx.cookie(GUEST_COOKIE) !== undefin
 
 // ------------------------------------------------------------------ ce que le jeu reçoit
 const ITEMS_DEFAULT = () => ({ bag: 0, camera: 0 });
-// Boussole (page Carte) : niveau 2 = positions d'avant minuit, d'avant le DTC et de la dernière mort ; niveau 3 = 1 repère, niveau 4 = 3. { x, y } en kubes, t (pose, ms) et
+// Boussole (page Carte) : niveau 2 = positions d'avant minuit, d'avant le DTC et de la dernière mort ; niveau 3 = 3 repères ; niveau 4 = balise GPS (gpsList). { x, y } en kubes, t (pose, ms) et
 // c (couleur, indice de PIN_COLORS dans src/js/save.js, au choix du joueur) ; des flèches de leur couleur sur la mini-carte
 export const PINS_MAX = 3, PINS_COLORS = 8;
 export const compassLvl = items => items.compass === true ? 1 : int(items.compass);
-export const pinsAllowed = items => [0, 0, 0, 1, PINS_MAX][Math.min(4, compassLvl(items))] || 0;
+export const pinsAllowed = items => [0, 0, 0, PINS_MAX, PINS_MAX][Math.min(4, compassLvl(items))] || 0;
+
+// Balise GPS (Boussole niveau 4) : chacun ajoute des amis par leur pseudo (players.gps, GPS_MAX au plus, sans Boussole aussi :
+// c'est son accord pour être vu). On ne voit la dernière position d'un ami que s'il nous a ajouté lui aussi (réciproque), et
+// seulement avec la Boussole niveau 4, et seulement pendant qu'il joue (position de moins de GPS_LIVE secondes, comme les autres
+// joueurs dans le jeu) : sur la page Carte et par des flèches sur la mini-carte. Jamais une ancienne position.
+export const GPS_MAX = 20, GPS_LIVE = 12;
+export const gpsOk = items => compassLvl(items) >= 4;
+export function gpsOf(p) {
+	const l = jdec(p.gps ?? null, []);
+	return [...new Set((Array.isArray(l) ? l : []).map(int).filter(i => i > 0))].slice(0, GPS_MAX);
+}
+// amis de la liste : [{ id, pseudo, mutual }] et, avec pos, pour un ami réciproque en train de jouer : x, y (kubes). Jamais un
+// joueur banni, ni un joueur caché (case « Joueurs » décochée : personne ne le voit), ni un admin invisible.
+export async function gpsList(ctx, me, pos) {
+	const ids = gpsOf(me);
+	if (!ids.length) return [];
+	const rows = await ctx.db.all(`SELECT id, pseudo, gps, px, py, banned, is_admin, hide,
+		EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP(3) - pos_at)) AS age FROM players WHERE id = ANY(?::int[])`, [ids]);
+	const byId = new Map(rows.map(r => [int(r.id), r]));
+	const out = [];
+	for (const id of ids) {
+		const r = byId.get(id);
+		if (!r) continue;
+		const f = { id, pseudo: r.pseudo, mutual: gpsOf(r).includes(int(me.id)) };
+		if (pos && f.mutual && !int(r.banned) && !int(r.hide) && r.px !== null && r.age !== null && Number(r.age) <= GPS_LIVE)
+			Object.assign(f, { x: Math.round(Number(r.px)), y: Math.round(Number(r.py)) });
+		out.push(f);
+	}
+	return out;
+}
 export function pinsOf(p) {
 	const l = jdec(p.pins ?? null, []);
 	return (Array.isArray(l) ? l : []).filter(q => isObj(q) && Number.isFinite(q.x) && Number.isFinite(q.y)).slice(0, PINS_MAX)

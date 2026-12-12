@@ -117,6 +117,7 @@ ALTER TABLE players
 	ADD COLUMN IF NOT EXISTS last_seen TIMESTAMP(0) NULL,
 	ADD COLUMN IF NOT EXISTS last_ip VARCHAR(45) NULL,
 	ADD COLUMN IF NOT EXISTS pins TEXT NULL,   -- repères de la Boussole niveau 2 : JSON [{x, y, t}] (3 au plus)
+	ADD COLUMN IF NOT EXISTS gps TEXT NULL,    -- balise GPS (Boussole niveau 4) : JSON [id, …] des amis ajoutés (GPS_MAX au plus)
 	ADD COLUMN IF NOT EXISTS chat_color VARCHAR(16) NULL,   -- couleur du pseudo dans le chat (CHAT_COLORS), débloquée par les points de récompenses
 	ADD COLUMN IF NOT EXISTS exiles_total INTEGER NOT NULL DEFAULT 0,   -- exils (mégakubes de 27 Téléports), pour les récompenses
 	ADD COLUMN IF NOT EXISTS beton_placed INTEGER NOT NULL DEFAULT 0,   -- kubes béton posés (récompense « Bâtisseur »), sans ceux repris dans le monde

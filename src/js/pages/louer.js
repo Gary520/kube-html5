@@ -18,11 +18,15 @@ if (requireRegistered()) {
 	// conditions de l'offre spéciale : moins de 200 kubes et surface au sol de 130 kubes au plus
 	// la page s'affiche tout de suite ; l'offre spéciale apparaît dès que la zone a été examinée
 	let special = null;
+	let prices = null;   // en ligne : loyers réglés dans l'admin (zone_info) ; sinon ceux de RENT_OFFERS
+	const priceOf = o => prices && Number.isFinite(prices[o.id]) ? prices[o.id] : o.price;
 	const scanZone = async () => {
 		// en ligne : le monde est sur le serveur, c'est lui qui compte (et qui vérifie à la location)
 		if (net.logged) {
-			special = (await api('zone_info', { zx, zy }).catch(() => ({ special: false }))).special;
-			if (special) render();
+			const zi = await api('zone_info', { zx, zy }).catch(() => ({ special: false }));
+			special = zi.special;
+			prices = zi.prices || {};
+			render();
 			return;
 		}
 		const s0 = loadState();
@@ -119,7 +123,7 @@ if (requireRegistered()) {
 		for (const o of RENT_OFFERS) {
 			if (o.id === 'special' && !special) continue;
 			html += `<tr><td>${o.name}${o.cond ? `<br><small>${o.cond}</small>` : ''}</td>
-				<td>${o.price} <img src="img/muxxu/token.png" alt="jetons"></td>
+				<td>${net.logged && !prices ? '…' : priceOf(o)} <img src="img/muxxu/token.png" alt="jetons"></td>
 				<td><a href="#" class="button" data-o="${o.id}" style="width:90px">${active ? 'Prolonger' : 'Louer'}</a></td></tr>`;
 		}
 		html += '</table>';
@@ -199,8 +203,8 @@ if (requireRegistered()) {
 	let busy = false;
 	const rent = async o => {
 		const s = loadState(), w = loadWallet();
-		if (w.tokens < o.price) {
-			sitePopup(`<p>Vous n'avez pas assez de jetons Muxxu (${o.price} nécessaires).</p>`, [['Obtenir des jetons', () => { location.href = 'jetons'; }], ['Annuler', null]]);
+		if (w.tokens < priceOf(o)) {
+			sitePopup(`<p>Vous n'avez pas assez de jetons Muxxu (${priceOf(o)} nécessaires).</p>`, [['Obtenir des jetons', () => { location.href = 'jetons'; }], ['Annuler', null]]);
 			return;
 		}
 		if (net.logged) {

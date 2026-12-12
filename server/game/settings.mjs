@@ -1,7 +1,7 @@
 // Réglages modifiables dans l'admin (table settings, valeurs JSON) : règles du jeu, prix de la boutique, jetons des récompenses,
 // kubes rachetés. Gardés en mémoire (une minute au plus, effacés dès que l'admin les change) : la plupart des actions en lisent.
 import { jdec, jenc, int, isObj } from '../core/values.mjs';
-import { GAME_DEFAULTS, REWARDS, SHOP, RARE_SELL_LIST, SELL_DAY_CAP } from './constants.mjs';
+import { GAME_DEFAULTS, REWARDS, SHOP, RARE_SELL_LIST, SELL_DAY_CAP, RENT_OFFERS } from './constants.mjs';
 
 const TTL = 60000;
 const cache = new Map();   // clé -> { raw (texte JSON ou null), at }
@@ -20,6 +20,12 @@ export async function setSetting(ctx, k, v) {
 	delete ctx.cache.gameCfg; delete ctx.cache.shopPrices; delete ctx.cache.rareShop;
 }
 
+// offres de location avec les loyers réglés dans l'admin (réglages rent_special, rent_week, rent_month, rent_six)
+export async function rentOffers(ctx) {
+	const c = await gameCfg(ctx), o = {};
+	for (const [k, v] of Object.entries(RENT_OFFERS)) o[k] = { ...v, price: Math.trunc(Number(c['rent_' + k] ?? v.price)) };
+	return o;
+}
 // règles du jeu : valeurs de l'admin (seulement les clés connues), sinon celles d'origine
 export async function gameCfg(ctx) {
 	if (!ctx.cache.gameCfg) {

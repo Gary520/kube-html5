@@ -27,6 +27,8 @@ export const GAME_DEFAULTS = {
 	// location : « nouveau joueur » sous rent_pts points de récompenses (rent_new_days jours d'avance, rent_new_zones zones au plus) ;
 	// tout le monde : rent_max_days jours d'avance au plus (voir rentLimits, server/controllers/rent.mjs)
 	rent_pts: 100, rent_new_days: 14, rent_new_zones: 3, rent_max_days: 365,
+	// loyers en jetons (RENT_OFFERS : offre spéciale 2 semaines, une semaine, un mois, six mois), réglables dans l'admin
+	rent_special: 20, rent_week: 25, rent_month: 90, rent_six: 500,
 };
 export const GAME_DISPLAY = ['hd', 'players', 'names', 'mouse', 'fov', 'viewdist', 'zoom'];
 
@@ -66,7 +68,7 @@ export const CHAT_COLORS = [
 
 // ------------------------------------------------------------------ boutique (mêmes prix que src/js/save.js) : objet -> { niveau: prix }
 export const SHOP = {
-	water: { 0: 15 }, dtc: { 0: 0 }, compass: { 0: 50, 2: 150, 3: 300, 4: 500 },   // Boussole : niveaux 2, 3 et 4 = 1, 2 et 3 repères sur la carte
+	water: { 0: 15 }, dtc: { 0: 0 }, compass: { 0: 50, 2: 150, 3: 300, 4: 500 },   // Boussole : niveau 2 = positions passées, 3 = 3 repères, 4 = balise GPS (amis)
 	bag: { 1: 100, 2: 500, 3: 1000, 4: 3000, 5: 8000, 6: 20000 },
 	swimsuit: { 0: 200 }, fins: { 1: 150, 2: 450, 3: 1200 }, lava: { 0: 300 }, kwatch: { 0: 400 },
 	camera: { 1: 130, 2: 200, 3: 400 }, baskets: { 1: 250, 2: 700, 3: 2000 }, beton: { 1: 200, 2: 600, 3: 1500, 4: 4000, 5: 10000 }, gloves: { 1: 800, 2: 4000, 3: 10000 },

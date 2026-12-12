@@ -2,7 +2,7 @@
 import { B, K_SPECIAL, blockMapColors } from './blocks.js';
 import { KIND_LABELS } from './worldgen.js';
 import { mapTop } from './zones.js';
-import { ZONE, START_ZONES, withSmileys, loadWallet, pinColor, pinsAllowed } from './save.js';
+import { ZONE, START_ZONES, withSmileys, loadWallet, pinColor, pinsAllowed, gpsOk } from './save.js';
 import { esc } from './text.js';
 import { onTap } from './touch.js';
 
@@ -473,6 +473,24 @@ export class UI {
 				c.beginPath(); c.moveTo(3, 0); c.lineTo(-4, -6); c.lineTo(-4, 6); c.closePath();
 				c.fill(); c.stroke();
 			}
+			c.restore();
+		}
+		// balise GPS (Boussole niveau 4) : amis réciproques, en vert, comme les repères (point sur la mini-carte, sinon flèche au bord),
+		// avec l'initiale de leur pseudo
+		if (gpsOk(g.state.items)) for (const f of g.gpsFriends || []) {
+			const dx = f.x - g.px, dy = f.y - g.py, a = Math.atan2(dy, dx) - g.angle - Math.PI / 2, d = Math.hypot(dx, dy) * scale;
+			const near = d < RAD - 4, r = near ? d : RAD + 1;
+			c.save();
+			c.fillStyle = '#2ecc71'; c.strokeStyle = '#0d3b20'; c.lineWidth = 1;
+			c.translate(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r);
+			if (near) { c.beginPath(); c.arc(0, 0, 3.5, 0, Math.PI * 2); c.fill(); c.stroke(); }
+			else { c.rotate(a); c.beginPath(); c.moveTo(3, 0); c.lineTo(-4, -6); c.lineTo(-4, 6); c.closePath(); c.fill(); c.stroke(); c.rotate(-a); }
+			// initiale, vers l'intérieur du cercle
+			const k = near ? 8 : 11;
+			c.font = 'bold 8px Verdana, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+			c.lineWidth = 2.5; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.fillStyle = '#c9ffdd';
+			const tx = near ? 0 : -Math.cos(a) * k, ty = near ? -k : -Math.sin(a) * k, ch = (f.pseudo || '?')[0].toUpperCase();
+			c.strokeText(ch, tx, ty); c.fillText(ch, tx, ty);
 			c.restore();
 		}
 	}

@@ -1286,6 +1286,9 @@ async function settings() {
 	const num = (k, min, max) => `<input type="number" data-k="${k}" min="${min}" max="${max}" value="${c[k]}" style="width:90px">`;
 	const row = (label, ctrl, def, hint = '') => `<tr><td>${label}${hint ? `<br><span class="muted" style="font-size:8pt">${hint}</span>` : ''}</td><td>${ctrl}</td><td class="num muted">${def}</td></tr>`;
 	const yes = v => v ? 'oui' : 'non';
+	// une carte par catégorie de règles (rangées : row), avec une phrase d'explication
+	const rules = (title, desc, rows) => `<div class="card"><h2>${title}</h2>${desc ? `<p class="muted">${desc}</p>` : ''}
+			<table class="list"><tr><th>Règle</th><th>Valeur</th><th class="num">D'origine</th></tr>${rows.join('')}</table></div>`;
 	const draw = () => {
 		main.innerHTML = `<h1>Réglages</h1>
 		${flash}
@@ -1300,24 +1303,32 @@ async function settings() {
 			${row('Distance de vue', sel('viewdist', VIEW), lab('viewdist', VIEW), 'pour tous les joueurs (seuls les admins peuvent la changer en jeu)')}
 			${row('Zoom du jeu', sel('zoom', ZOOM), lab('zoom', ZOOM), 'pour tous les joueurs (seuls les admins peuvent le changer en jeu)')}
 			</table></div>
-		<div class="card"><h2>Règles du jeu</h2>
-			<table class="list"><tr><th>Règle</th><th>Valeur</th><th class="num">D'origine</th></tr>
-			${row('Jetons de bienvenue', num('welcome', 0, 100000), D.welcome, 'donnés à chaque nouveau compte')}
-			${row('Bonus quotidien', num('bonus', 0, 100000), D.bonus, 'jetons du bouton « Recevoir », une fois par jour')}
-			${row('Bonus régulier', num('bonus5', 0, 100000), D.bonus5, 'jetons en plus du bonus quotidien, à chaque intervalle ci-dessous (0 = désactivé : bloc caché sur la page Jetons)')}
-			${row('Intervalle du bonus régulier', sel('bonus5h', EVERY), lab('bonus5h', EVERY), 'à heures fixes, heure de Paris (2 heures : 00h00, 02h00, 04h00…)')}
-			${row('Kubes par jour', num('energy', 1, 10000), D.energy, 'énergie : kubes pris ou posés par jour, sans les Gants de terrassier (+25 par niveau)')}
-			${row('Coffres par jour', num('chests', 0, 10000), D.chests, 'maximum de Coffres ouverts par joueur et par jour')}
-			${row('Mégakubes par jour', num('megakubes', 0, 10000), D.megakubes, 'maximum de mégakubes transmutés par joueur et par jour')}
-			${row('Jetons : Dolmen dans une zone vierge', num('dolmen_mk', 0, 100000), D.dolmen_mk, 'mégakube de Sombre transformé en Dolmen sans autre Dolmen dans les 5 × 5 zones autour (0 : rien)')}
-			${row('Jetons : nouveau Dolmen touché', num('dolmen_touch', 0, 100000), D.dolmen_touch, 'la première fois qu\'un joueur touche un Dolmen, sauf ceux qu\'il a posés, s\'il dévoile de nouvelles zones (0 : rien)')}
-			${row('Location : points d\'un ancien joueur', num('rent_pts', 0, 100000), D.rent_pts, 'en dessous (points des récompenses), le joueur est « nouveau » : locations courtes et peu de zones (0 : personne n\'est nouveau)')}
-			${row('Location : jours d\'avance (nouveau joueur)', num('rent_new_days', 1, 3650), D.rent_new_days, 'un nouveau joueur loue ou prolonge une zone jusqu\'à ce nombre de jours à l\'avance au plus')}
-			${row('Location : zones (nouveau joueur)', num('rent_new_zones', 1, 1000), D.rent_new_zones, 'zones louées en même temps au plus par un nouveau joueur')}
-			${row('Location : jours d\'avance (tous)', num('rent_max_days', 7, 3650), D.rent_max_days, 'personne ne loue plus loin à l\'avance (365 : un an), sauf les admins')}
-			</table>
-			<div class="toolbar" style="margin-top:10px"><button id="save">Enregistrer</button><button class="ghost" id="reset">Revenir aux valeurs d'origine</button></div>
-		</div>`;
+		${rules('Jetons gagnés', 'Ce que les joueurs reçoivent sans rien acheter.', [
+			row('Jetons de bienvenue', num('welcome', 0, 100000), D.welcome, 'donnés à chaque nouveau compte'),
+			row('Bonus quotidien', num('bonus', 0, 100000), D.bonus, 'jetons du bouton « Recevoir », une fois par jour'),
+			row('Bonus régulier', num('bonus5', 0, 100000), D.bonus5, 'jetons en plus du bonus quotidien, à chaque intervalle ci-dessous (0 = désactivé : bloc caché sur la page Jetons)'),
+			row('Intervalle du bonus régulier', sel('bonus5h', EVERY), lab('bonus5h', EVERY), 'à heures fixes, heure de Paris (2 heures : 00h00, 02h00, 04h00…)'),
+			row('Dolmen dans une zone vierge', num('dolmen_mk', 0, 100000), D.dolmen_mk, 'mégakube de Sombre transformé en Dolmen sans autre Dolmen dans les 5 × 5 zones autour (0 : rien)'),
+			row('Nouveau Dolmen touché', num('dolmen_touch', 0, 100000), D.dolmen_touch, 'la première fois qu\'un joueur touche un Dolmen, sauf ceux qu\'il a posés, s\'il dévoile de nouvelles zones (0 : rien)'),
+		])}
+		${rules('Limites par jour', 'Par joueur et par jour (jour du jeu, minuit heure de Paris).', [
+			row('Kubes par jour', num('energy', 1, 10000), D.energy, 'énergie : kubes pris ou posés par jour, sans les Gants de terrassier (+25 par niveau)'),
+			row('Coffres par jour', num('chests', 0, 10000), D.chests, 'maximum de Coffres ouverts'),
+			row('Mégakubes par jour', num('megakubes', 0, 10000), D.megakubes, 'maximum de mégakubes transmutés'),
+		])}
+		${rules('Location de zones : loyers', 'En jetons. Pour les nouvelles locations et les prolongations : les locations en cours ne changent pas.', [
+			row('Offre spéciale (2 semaines)', num('rent_special', 0, 1000000), D.rent_special, 'seulement pour les zones de moins de 200 kubes (130 au sol)'),
+			row('Une semaine', num('rent_week', 0, 1000000), D.rent_week),
+			row('Un mois', num('rent_month', 0, 1000000), D.rent_month),
+			row('Six mois', num('rent_six', 0, 1000000), D.rent_six),
+		])}
+		${rules('Location de zones : limites', 'Un joueur « nouveau » loue moins loin à l\'avance et moins de zones à la fois.', [
+			row('Points d\'un ancien joueur', num('rent_pts', 0, 100000), D.rent_pts, 'en dessous (points des récompenses), le joueur est « nouveau » (0 : personne n\'est nouveau)'),
+			row('Jours d\'avance (nouveau joueur)', num('rent_new_days', 1, 3650), D.rent_new_days, 'un nouveau joueur loue ou prolonge une zone jusqu\'à ce nombre de jours à l\'avance au plus'),
+			row('Zones à la fois (nouveau joueur)', num('rent_new_zones', 1, 1000), D.rent_new_zones, 'zones louées en même temps au plus'),
+			row('Jours d\'avance (tous)', num('rent_max_days', 7, 3650), D.rent_max_days, 'personne ne loue plus loin à l\'avance (365 : un an), sauf les admins'),
+		])}
+		<div class="toolbar" style="margin:10px 0 20px"><button id="save">Enregistrer tous les réglages</button><button class="ghost" id="reset">Revenir aux valeurs d'origine</button></div>`;
 		const read = () => main.querySelectorAll('[data-k]').forEach(i => { c[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? Math.trunc(+i.value) : i.value; });
 		main.querySelector('#reset').onclick = () => { c = { ...D }; flash = ''; draw(); };
 		main.querySelector('#save').onclick = async () => {

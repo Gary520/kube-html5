@@ -51,7 +51,8 @@ export async function pricesSet(ctx) {
 export async function game(ctx) { return { cfg: await gameCfg(ctx), defaults: GAME_DEFAULTS }; }
 // réglages du jeu : affichage par défaut des joueurs, règles
 const LIMITS = { welcome: [0, 100000], bonus: [0, 100000], bonus5: [0, 100000], bonus5h: [1, 24], energy: [1, 10000], chests: [0, 10000], megakubes: [0, 10000], dolmen_mk: [0, 100000], dolmen_touch: [0, 100000],
-	rent_pts: [0, 100000], rent_new_days: [1, 3650], rent_new_zones: [1, 1000], rent_max_days: [7, 3650] };
+	rent_pts: [0, 100000], rent_new_days: [1, 3650], rent_new_zones: [1, 1000], rent_max_days: [7, 3650],
+	rent_special: [0, 1000000], rent_week: [0, 1000000], rent_month: [0, 1000000], rent_six: [0, 1000000] };
 export async function gameSet(ctx) {
 	const v = isObj(ctx.in.cfg) ? ctx.in.cfg : {}, c = {};
 	for (const k of ['hd', 'players', 'names', 'mouse']) c[k] = bool(v[k]);

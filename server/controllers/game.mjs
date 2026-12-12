@@ -13,7 +13,7 @@ import {
 	discoveredGet, discoveredAdd, startAllowed, checkPosition, acCols, chestRoll, placeRule, itemsOf, moveSpeed, acExempt,
 	canRestart, startedToday, marksOf,
 } from '../game/anticheat.mjs';
-import { needMe, needAdmin, lockMe, lockWorld, accountOut, itemsOut, fixState, rewardsPay, addTokensDaily } from '../game/players.mjs';
+import { needMe, needAdmin, lockMe, lockWorld, accountOut, itemsOut, fixState, rewardsPay, addTokensDaily, gpsOk, gpsList } from '../game/players.mjs';
 import { rtToken, publish } from '../realtime.mjs';
 import { notifCount } from '../game/notifs.mjs';
 
@@ -214,6 +214,8 @@ export async function poll(ctx) {
 		vis: center ? [round(center[0], 2), round(center[1], 2), range] : null, players, correct, energy: await energyShown(ctx, me),
 	};
 	if (input.nf && !me.is_guest) out.nf = await notifCount(ctx, me);   // notifications (enveloppe, rappel en jeu), toutes les ~20 s
+	// balise GPS (Boussole niveau 4) : amis réciproques en train de jouer [id, pseudo, x, y], pour la mini-carte, toutes les ~10 s
+	if (input.gps && gpsOk(itemsOut(me))) out.gps = (await gpsList(ctx, me, true)).filter(f => f.x !== undefined).map(f => [f.id, f.pseudo, f.x, f.y]);
 	return out;
 }
 

@@ -1,12 +1,12 @@
 // Location de zones 32 x 32 : louer, prolonger, droits donnés aux autres joueurs, exil (mégakube de 27 Téléports).
 import { fail } from '../core/context.mjs';
 import { jdec, jenc, int, bool, isObj, vals, trim, str, mbSubstr, tsSec, time, ymdhis } from '../core/values.mjs';
-import { RENT_OFFERS, EXILE_REACH, B_TELEPORT } from '../game/constants.mjs';
+import { EXILE_REACH, B_TELEPORT } from '../game/constants.mjs';
 import { activeRental, rentalRight, rentNear, canRent, rentalsFor, isPublicZone, exileReachOk, zoneAllows } from '../game/zones.mjs';
 import { specialOk, worldBlocks, writeBlock, forgetUndo } from '../game/world.mjs';
 import { playCheck, actPos } from '../game/anticheat.mjs';
 import { needMe, lockMe, lockWorld, addTokens, rewardPoints } from '../game/players.mjs';
-import { gameCfg } from '../game/settings.mjs';
+import { gameCfg, rentOffers } from '../game/settings.mjs';
 
 // nouvelle location (ou exil) d'une zone : la ligne d'une ancienne location d'un AUTRE joueur, finie, est remise à neuf (nom,
 // description, droits, photo, secret) ; prolonger sa propre zone garde tout
@@ -50,7 +50,8 @@ async function rentLimits(ctx, owner, zx, zy, until, newZone, self) {
 export async function rent(ctx) {
 	const me = await lockMe(ctx, await needMe(ctx));
 	const zx = ctx.int('zx'), zy = ctx.int('zy'), offer = ctx.str('offer', 10);
-	const o = Object.hasOwn(RENT_OFFERS, offer) ? RENT_OFFERS[offer] : null;
+	const offers = await rentOffers(ctx);
+	const o = Object.hasOwn(offers, offer) ? offers[offer] : null;
 	if (!o) fail('Offre inconnue.');
 	await lockWorld(ctx);   // une location à la fois : deux joueurs qui louaient la même zone au même instant payaient tous les deux
 	// nouvelle location : seulement sur place, depuis la zone ou une des 8 autour. Prolonger sa zone : d'où l'on veut. Vérifié AVANT

@@ -56,7 +56,7 @@ const ACTIONS = {
 	bonus: shop.bonus, bonus5: shop.bonus5, history: shop.historyPage, look_set: shop.lookSet, looks: shop.looks, buy: shop.buy, dtc: shop.dtc, defaults: shop.defaults,
 	shop_prices: shop.shopPricesAction, rewards: shop.rewards, chat_color: shop.chatColorSet, rare: shop.rare, sell: shop.sell,
 	// monde et carte
-	chunk: world.chunk, zone: world.zone, tiles: world.tiles, maptop: world.maptop, map_zones: world.mapZonesAction, pins: world.pinsAction, zone_info: world.zoneInfo,
+	chunk: world.chunk, zone: world.zone, tiles: world.tiles, maptop: world.maptop, map_zones: world.mapZonesAction, pins: world.pinsAction, gps: world.gpsAction, zone_info: world.zoneInfo,
 	// chat, locations, forums, photos, page publique d'un joueur
 	chat_send: chat.chatSend, chat_history: chat.chatHistory, chat_death: chat.chatDeath,
 	rent: rent.rent, rent_update: rent.rentUpdate, exile: rent.exile,

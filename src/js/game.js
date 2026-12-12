@@ -13,7 +13,7 @@ import { Chat } from './chat.js';
 import { notifApply, notifInGame } from './notifs.js';
 import { TouchControls } from './touch.js';
 import { avatarLook } from './look.js';
-import { onServerSync, applySync, rentalsMap, pushState, SHOP } from './save.js';
+import { onServerSync, applySync, rentalsMap, pushState, SHOP, gpsOk } from './save.js';
 import { canRentZone, loadState, saveState, defaultState, today, newDay, loadWallet, saveWallet, loadForums, saveForums, REWARDS, POWER, ZONE, BAG_SIZES, PHOTO_SIZES, START_ZONES, isPublicZone } from './save.js';
 
 const DEF_AZ = -0.15;
@@ -160,11 +160,16 @@ export class Game {
 		this.showPlayers = true;   // options « Joueurs » et « Pseudos » (jouer.html)
 		this.showNames = true;
 		this.vanish = false;       // admin invisible : caché aux autres mais il les voit (option « Invisible », vérifiée par le serveur)
+		// balise GPS : [{ pseudo, x, y }] des amis réciproques (centre de leur kube), flèches vertes sur la mini-carte (ui.js)
+		this.gpsFriends = [];
+		this.store.onGps = l => { this.gpsFriends = l.map(([, pseudo, x, y]) => ({ pseudo, x: x + 0.5, y: y + 0.5 })); };
 		this.store.pollExtra = () => {
 			if (!this.ready) return {};
 			const extra = { pos: [this.px, this.py, this.pz, ((this.angle % TAU) + TAU) % TAU], hide: this.showPlayers && !this.vanish ? 0 : 1 };
 			// notifications : toutes les 10 envois (~20 s), pas pour un visiteur
 			if (net.me && !net.me.guest && (this._nfPoll = ((this._nfPoll || 0) + 1) % 10) === 1) extra.nf = 1;
+			// balise GPS (Boussole niveau 4) : positions des amis réciproques, toutes les 5 envois (~10 s), pour la mini-carte
+			if (gpsOk(this.state.items) && (this._gpsPoll = ((this._gpsPoll || 0) + 1) % 5) === 1) extra.gps = 1;
 			// rendu (statistiques de l'admin) : 8 | lunettes de la montre Kwatch (0 rendu d'origine, 1 plein jour, 2 crépuscule,
 			// 3 nuit) | 4 si Mode HD ; envoyé seulement s'il change, et une fois par minute
 			const g = 8 | ((this.renderer.fx || 0) & 3) | (this.renderer.hd ? 4 : 0);

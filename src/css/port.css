@@ -206,6 +206,19 @@ ul.shop .owned { text-align: center; color: #0c6f28; font-weight: bold; margin-t
 #mapzones button.mark.dtc { background: #6b3f96; border-color: #472866; }
 #mapzones button.mark.dtc:hover { background: #8150b3; }
 #mapzones button:disabled { opacity: 0.45; cursor: default; filter: grayscale(0.6); }
+#mapzones button.gps { background: #1f7a45; border-color: #14532e; }   /* ami (balise GPS) */
+#mapzones button.gps:hover { background: #27975a; }
+#gpsbox { margin: 8px 0 2px; padding: 7px 10px; background: #eef1f6; border: 1px solid #c4cad6; border-radius: 6px; font: 8pt Verdana, sans-serif; color: #2c3750; }
+#gpsbox[hidden] { display: none; }
+#gpsbox .gpshelp { color: #5a6478; }
+#gpsbox form { margin: 6px 0; }
+#gpsbox input { font: 8pt Verdana, sans-serif; padding: 3px 6px; width: 170px; }
+#gpsbox ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+#gpsbox .gpsname { font-weight: bold; }
+#gpsbox .ok { color: #1f7a45; }
+#gpsbox .wait, #gpsbox .none { color: #8a8f99; }
+#gpsbox .gpserr { color: #b3261e; margin: 2px 0; }
+#gpsbox li button { border: none; background: none; color: #b3261e; cursor: pointer; font-weight: bold; padding: 0 2px; }
 #mapzones button.origin:hover { background: #96701a; }
 /* repères de la Boussole niveau 2 : bouton du repère + sa croix collée, bouton « Poser un repère » */
 #mapzones button.pin { background: #44526F; border-color: #2c3750; border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
