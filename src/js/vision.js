@@ -28,5 +28,10 @@ export function forTilesWithin(x, y, d, fn) {
 		}
 }
 
-// rayon de vision d'un joueur pour une distance de vue réglée (96 : Normale)
-export const visRadius = viewDist => viewDist + VIS_PAD;
+// « bug » du jeu Flash, gardé (demande des joueurs) : à travers un kube transparent (verre teinté : pierres précieuses, Ombre,
+// Lumière, Brouillard), on voit un peu plus loin que le brouillard (renderer.js, render). Le serveur ne sait pas ce que
+// le joueur regarde : la vision de tous compte ces kubes en plus.
+export const GLASS_BONUS = 8;   // avec VIS_PAD : le brouillard du verre finit à 96 + 6 + 8 = 110 kubes, ~20 de plus que les 90 habituels
+
+// rayon de vision d'un joueur pour une distance de vue réglée (96 : Normale), vue à travers le verre comprise
+export const visRadius = viewDist => viewDist + VIS_PAD + GLASS_BONUS;

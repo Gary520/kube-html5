@@ -63,7 +63,7 @@ if (requireRegistered()) {
 		const ctx = canvas.getContext('2d');
 		const hidden = new Image(); hidden.src = 'img/game/map_hidden.png';
 		const me = s.px === null ? { x: 0, y: 0 } : { x: s.px, y: s.py };
-		// zones visibles : révélées par les dolmens + 2 zones autour de la position du joueur
+		// zones visibles : révélées par les dolmens + la zone où est le joueur (pas celles d'à côté)
 		const mzr = net.logged ? await api('map_zones').catch(() => ({ zones: [] })) : null;
 		const served = mzr ? mzr.zones : null;   // null : admin, tout est visible
 		// repères du joueur, notés par le serveur : dernière noyade / brûlure, dernière position avant un DTC ou avant minuit
@@ -111,7 +111,7 @@ if (requireRegistered()) {
 		}
 		const visible = new Set(served || s.discovered);
 		const mz = { x: Math.floor(me.x / ZONE), y: Math.floor(me.y / ZONE) };
-		for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) visible.add((mz.x + dx) + ',' + (mz.y + dy));
+		visible.add(mz.x + ',' + mz.y);
 		for (const z of START_ZONES) visible.add(z.zx + ',' + z.zy);
 		let scale = 1;            // pixels par kube (zone = 32 px à l'échelle 1)
 		// vue lointaine : en dessous de FAR (une zone = 4 px), fond uni, zones connues en points, repères toujours visibles,

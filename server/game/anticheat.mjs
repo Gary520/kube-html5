@@ -12,7 +12,7 @@ import { cfg } from '../config.mjs';
 import { fail, Ctx } from '../core/context.mjs';
 import { publish } from '../realtime.mjs';
 import { jdec, jenc, jencDb, int, float, bool, empty, isObj, vals, mbSubstr, round, sameName, tsSec, tsExact, time, ymd, parisDay } from '../core/values.mjs';
-import { visRadius } from '../../src/js/vision.js';
+import { visRadius, GLASS_BONUS } from '../../src/js/vision.js';
 import {
 	B_FIXED, B_WATER, B_TELEPORT, B_JUMP, POWER, CHEST_LOOT, TP_CHAIN, MOVE_CARRY, ENERGY_SLACK, GLOVES_BONUS, BETON_DAILY,
 	WALK, RUN, MOVE_BANK, MOVE_DEBT, SWIM_MAX, AIR_POLLS, AIR_LEAP, CHEAT_WEIGHT, NOT_COLLECTABLE, START_ZONES, DTC_FREE, DTC_PAID,
@@ -334,13 +334,12 @@ export async function discoveredAdd(ctx, me, zx, zy) {
 	await ctx.db.q('UPDATE players SET discovered = ? WHERE id = ?', [me.discovered, me.id]);
 	return set.size - n;
 }
-// zones que la carte du site montre à ce joueur : découvertes + 2 zones autour de sa position + zones de départ + zones louées
+// zones que la carte du site montre à ce joueur : découvertes + la zone où il est (comme dans Flash, pas celles d'à côté) + zones de départ + zones louées
 // par lui ou où il est invité
 export async function mapZones(ctx, me) {
 	const set = new Set(discoveredGet(me));
 	if (me.px !== null) {
-		const mx = Math.floor(me.px / 32), my = Math.floor(me.py / 32);
-		for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) set.add(`${mx + dx},${my + dy}`);
+		set.add(`${Math.floor(me.px / 32)},${Math.floor(me.py / 32)}`);
 	}
 	for (const [zx, zy] of START_ZONES) set.add(`${zx},${zy}`);
 	for (const r of await rentalsAll(ctx))
@@ -395,7 +394,7 @@ export async function newStart(ctx, me) {
 	await counters(ctx, me);
 }
 export async function startAllowed(ctx, me, x, y, startNear = null) {
-	startNear ??= visRadius(Math.max(16, int((await gameCfg(ctx)).viewdist) || 96)) + 24 + startSlack(me);
+	startNear ??= visRadius(Math.max(16, int((await gameCfg(ctx)).viewdist) || 96)) - GLASS_BONUS + 24 + startSlack(me);
 	const near = (ax, ay, d) => Math.hypot(x - ax, y - ay) <= d;
 	const g = jdec(me.tp_grant, null);   // téléportation accordée par l'administration : toujours permise
 	if (Array.isArray(g) && bool(g) && near(float(g[0]) * 32 + 16, float(g[1]) * 32 + 16, 40)) return true;

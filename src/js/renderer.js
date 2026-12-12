@@ -2,6 +2,7 @@
 import { K_SOLID, K_ALPHA, K_SPECIAL, K_INVISIBLE, NAMES, B } from './blocks.js';
 import { ZSIZE } from './worldgen.js';
 import { lookParts } from './look.js';
+import { GLASS_BONUS, VIS_PAD } from './vision.js';
 
 const CH = 32;            // taille d'un tronçon (colonnes)
 const CHBITS = 5;
@@ -1150,7 +1151,7 @@ export class Renderer {
 
 	// construit/détruit les tronçons autour du joueur, dans une limite de temps
 	update(px, py, budgetMs = 6) {
-		const R = this.viewDist + CH;
+		const R = this.viewDist + GLASS_BONUS + CH;   // au-delà du brouillard : vus seulement à travers le verre (render)
 		const c0x = Math.floor((px - R) / CH), c1x = Math.floor((px + R) / CH);
 		const c0y = Math.floor((py - R) / CH), c1y = Math.floor((py + R) / CH);
 		const todo = [];
@@ -1680,7 +1681,8 @@ export class Renderer {
 			const d = Math.hypot(cx, cy);
 			// élimination grossière derrière la caméra
 			if (d > CH && (cx * fx + cy * fy) / d < (this.vfov ? (this.vfov > 100 ? -0.97 : -0.85) : -0.55)) continue;
-			list.push({ c, d });
+			// far : tout entier au-delà du brouillard (GLASS_BONUS), seulement vu à travers le verre teinté
+			list.push({ c, d, far: d - CH * 0.71 > Math.sqrt(this.fogD2) });
 		}
 		list.sort((a, b) => a.d - b.d);
 
@@ -1729,8 +1731,8 @@ export class Renderer {
 		gl.enable(gl.CULL_FACE);
 		gl.cullFace(gl.FRONT);   // repère miroir : les faces visibles sont dans l'autre sens
 		let tris = 0;
-		for (const { c } of list) {
-			if (!c.opaque) continue;
+		for (const { c, far } of list) {
+			if (!c.opaque || far) continue;
 			gl.uniform3f(u.uOrigin, c.cx * CH - eye[0], c.cy * CH - eye[1], -eye[2]);
 			gl.bindVertexArray(c.opaque.vao);
 			gl.drawElements(gl.TRIANGLES, c.opaque.count, gl.UNSIGNED_INT, 0);
@@ -1738,8 +1740,8 @@ export class Renderer {
 		}
 		// kubes à trous (feuillages, herbes) : comme Render3D.hx, chaque kube garde ses faces contre ses voisins à trous,
 		// chacune avec son propre ombrage ; l'élimination des faces arrière n'en montre qu'une à la fois (pas de rayures)
-		for (const { c } of list) {
-			if (!c.alpha) continue;
+		for (const { c, far } of list) {
+			if (!c.alpha || far) continue;
 			gl.uniform3f(u.uOrigin, c.cx * CH - eye[0], c.cy * CH - eye[1], -eye[2]);
 			gl.bindVertexArray(c.alpha.vao);
 			gl.drawElements(gl.TRIANGLES, c.alpha.count, gl.UNSIGNED_INT, 0);
@@ -1753,18 +1755,20 @@ export class Renderer {
 			gl.enable(gl.CULL_FACE);
 		}
 
-		// « jumelles » : un kube mirage a la couleur du ciel, mais vu à travers un kube spécial (Ombre, Lumière...) il se
-		// montre, même devant le ciel. Les kubes spéciaux marquent le stencil là où ils sont devant, puis les kubes mirages
-		// des tronçons qui en ont y sont redessinés (uMode 2), à leur place exacte (même profondeur)
-		if (list.some(e => e.c.special) && list.some(e => e.c.mirage && e.c.opaque)) {
+		// à travers le verre teinté (« bug » du jeu Flash, gardé) : le brouillard va jusqu'au bout du monde envoyé (une demi-zone de plus). Les kubes
+		// spéciaux marquent le stencil là où ils sont devant, puis le monde y est redessiné avec un brouillard plus loin (les tronçons
+		// « far », au-delà du brouillard, seulement là). Même rendu avec ou sans les lunettes « shaders ».
+		// « jumelles » : un kube mirage a la couleur du ciel, mais vu à travers un kube spécial (Ombre, Lumière...) il se montre, même
+		// devant le ciel : les kubes mirages des tronçons qui en ont y sont redessinés (uMode 2), à leur place exacte (même profondeur)
+		if (list.some(e => e.c.special && !e.far)) {
 			gl.enable(gl.STENCIL_TEST);
 			gl.stencilFunc(gl.ALWAYS, 1, 0xff);
 			gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
 			gl.colorMask(false, false, false, false);
 			gl.depthMask(false);
 			gl.uniform1i(u.uMode, 1);
-			for (const { c } of list) {
-				if (!c.special) continue;
+			for (const { c, far } of list) {
+				if (!c.special || far) continue;   // un verre perdu dans le brouillard ne montre rien derrière lui
 				gl.uniform3f(u.uOrigin, c.cx * CH - eye[0], c.cy * CH - eye[1], -eye[2]);
 				gl.bindVertexArray(c.special.vao);
 				gl.drawElements(gl.TRIANGLES, c.special.count, gl.UNSIGNED_INT, 0);
@@ -1772,13 +1776,31 @@ export class Renderer {
 			gl.colorMask(true, true, true, true);
 			gl.stencilFunc(gl.EQUAL, 1, 0xff);
 			gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-			gl.uniform1i(u.uMode, 2);
-			for (const { c } of list) {
-				if (!c.mirage || !c.opaque) continue;
-				gl.uniform3f(u.uOrigin, c.cx * CH - eye[0], c.cy * CH - eye[1], -eye[2]);
-				gl.bindVertexArray(c.opaque.vao);
-				gl.drawElements(gl.TRIANGLES, c.opaque.count, gl.UNSIGNED_INT, 0);
+			gl.depthMask(true);
+			gl.uniform1i(u.uMode, 0);
+			// brouillard opaque au bout du monde envoyé par le serveur (vision.js : distance de vue + VIS_PAD + GLASS_BONUS) : ce qui
+			// est au-delà de la vue normale se devine et s'efface en douceur, sans être coupé net (avant : × 2, beaucoup trop visible)
+			const fogFar = this.viewDist + VIS_PAD + GLASS_BONUS;
+			gl.uniform1f(u.uFogD2, fogFar * fogFar);
+			for (const part of ['opaque', 'alpha'])
+				for (const { c } of list) {
+					if (!c[part]) continue;
+					gl.uniform3f(u.uOrigin, c.cx * CH - eye[0], c.cy * CH - eye[1], -eye[2]);
+					gl.bindVertexArray(c[part].vao);
+					gl.drawElements(gl.TRIANGLES, c[part].count, gl.UNSIGNED_INT, 0);
+					tris += c[part].count / 3;
+				}
+			if (list.some(e => e.c.mirage && e.c.opaque)) {
+				gl.depthMask(false);
+				gl.uniform1i(u.uMode, 2);
+				for (const { c } of list) {
+					if (!c.mirage || !c.opaque) continue;
+					gl.uniform3f(u.uOrigin, c.cx * CH - eye[0], c.cy * CH - eye[1], -eye[2]);
+					gl.bindVertexArray(c.opaque.vao);
+					gl.drawElements(gl.TRIANGLES, c.opaque.count, gl.UNSIGNED_INT, 0);
+				}
 			}
+			gl.uniform1f(u.uFogD2, this.fogD2);
 			gl.disable(gl.STENCIL_TEST);
 			gl.depthMask(true);
 		}

@@ -3,7 +3,7 @@
 import { B, SOILS, buildBlockTable, K_INVISIBLE } from './blocks.js';
 import { ZSIZE, Perlin, KIND_LABELS } from './worldgen.js';
 import { ZoneStore } from './zones.js';
-import { VIS_PAD } from './vision.js';
+import { VIS_PAD, GLASS_BONUS } from './vision.js';
 import { addPhoto, migrateOldPhotos } from './photos.js';
 import { Renderer, GLASSES } from './renderer.js';
 import { UI } from './ui.js';
@@ -296,8 +296,9 @@ export class Game {
 		this.store.maxZones = Math.max(25, n * n);
 		if (this.store.tiled) { this.store.vd = d; this.store.visR = 0; }   // admin : le serveur suit sa distance de vue
 	}
-	// monde chargé autour du joueur : par tuiles, ce que le serveur accepte d'envoyer (vision.js) ; sinon de la marge
-	loadDist() { return this.renderer.viewDist + (this.store.tiled ? VIS_PAD : 40); }
+	// monde chargé autour du joueur : par tuiles, ce que le serveur accepte d'envoyer (vision.js : vue à travers le verre comprise) ;
+	// sinon de la marge (40, plus que GLASS_BONUS)
+	loadDist() { return this.renderer.viewDist + (this.store.tiled ? VIS_PAD + GLASS_BONUS : 40); }
 
 	invMax() { return BAG_SIZES[this.state.items.bag || 0]; }
 	maxSwimDistance() { return (this.state.items.swimsuit ? SWIM_SUIT_MULT : 1) * SWIM_MAX_DIST; }
